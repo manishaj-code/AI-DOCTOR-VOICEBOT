@@ -1,0 +1,8 @@
+gradio==6.14.0
+groq==1.2.0
+python-dotenv==1.2.2
+gTTS==2.5.4
+elevenlabs==2.47.0
+pydub==0.25.1
+SpeechRecognition==3.16.1
+PyAudio==0.2.14
