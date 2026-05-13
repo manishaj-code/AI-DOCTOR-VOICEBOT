@@ -41,6 +41,7 @@ def text_to_speech_with_elevenlabs_old(input_text,output_filepath):
 
 
 #step2: use model to Text output to Voice
+import asyncio
 import subprocess
 import platform
 
@@ -82,6 +83,23 @@ def text_to_speech_with_gtts(input_text,output_filepath):
     except Exception as e:
         print(f"Audio playback error: {e}")
 
+    return os.path.abspath(output_filepath)
+
+
+def text_to_speech_with_edge_tts(input_text: str, output_filepath: str) -> str:
+    """Microsoft Edge neural voices (no API key). Works reliably on Hugging Face Spaces where gTTS is often blocked."""
+    import edge_tts
+
+    voice = "en-US-JennyNeural"
+
+    async def _save() -> None:
+        communicate = edge_tts.Communicate(input_text, voice)
+        await communicate.save(output_filepath)
+
+    asyncio.run(_save())
+    return os.path.abspath(output_filepath)
+
+
 input_text="Hi this is AI with Manisha! Auto play testing!!"
 output_filepath="gtts_testing_autoplay.mp3"
 #text_to_speech_with_gtts(input_text=input_text,output_filepath=output_filepath)
@@ -121,6 +139,8 @@ def text_to_speech_with_elevenlabs(input_text,output_filepath):
 
     except Exception as e:
         print(f"Audio playback error: {e}")
+
+    return os.path.abspath(output_filepath)
 
 
 if __name__ == "__main__":

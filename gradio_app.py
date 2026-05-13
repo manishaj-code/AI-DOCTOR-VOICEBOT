@@ -1,15 +1,23 @@
 #phase4: voicebot ui with gradio
+import logging
 import os
+import tempfile
+
 import gradio as gr
 
 from brain_of_the_doctor import encode_image,analyze_image_with_query
 from voice_of_the_patient import record_audio,transcribe_with_groq
-from voice_of_the_doctor import text_to_speech_with_gtts,text_to_speech_with_elevenlabs
+from voice_of_the_doctor import (
+    text_to_speech_with_edge_tts,
+    text_to_speech_with_elevenlabs,
+    text_to_speech_with_gtts,
+)
 
 from dotenv import load_dotenv
 
 load_dotenv()
 
+logger = logging.getLogger(__name__)
 system_prompt="""You have to act as a professional doctor, i know you are not but this is for learning purpose. 
             What's in this image?. Do you find anything wrong with it medically? 
             If you make a differential, suggest some remedies for them. Donot add any numbers or special characters in 
@@ -17,6 +25,50 @@ system_prompt="""You have to act as a professional doctor, i know you are not bu
             Donot say 'In the image I see' but say 'With what I see, I think you have ....'
             Dont respond as an AI model in markdown, your answer should mimic that of an actual doctor not an AI bot, 
             Keep your answer concise (max 2 sentences). No preamble, start your answer right away please"""
+
+
+def _doctor_voice_to_mp3(doctor_response: str) -> str:
+    """TTS chain for cloud: ElevenLabs (if key) → gTTS → edge-tts.
+
+    - ElevenLabs often 401s from HF IPs or free-tier blocks.
+    - gTTS often fails on datacenter IPs (Google).
+    - edge-tts (Microsoft neural) usually works on Spaces without keys.
+    """
+    def _mk() -> str:
+        fd, path = tempfile.mkstemp(suffix=".mp3")
+        os.close(fd)
+        return path
+
+    def _unlink(path: str) -> None:
+        try:
+            os.unlink(path)
+        except OSError:
+            pass
+
+    key = os.environ.get("ELEVENLABS_API_KEY")
+    if key:
+        p = _mk()
+        try:
+            return text_to_speech_with_elevenlabs(
+                input_text=doctor_response, output_filepath=p
+            )
+        except Exception as exc:
+            logger.warning("ElevenLabs TTS failed (%s); trying gTTS.", exc)
+            _unlink(p)
+
+    p = _mk()
+    try:
+        return text_to_speech_with_gtts(
+            input_text=doctor_response, output_filepath=p
+        )
+    except Exception as exc:
+        logger.warning("gTTS failed (%s); trying edge-tts.", exc)
+        _unlink(p)
+
+    p = _mk()
+    return text_to_speech_with_edge_tts(
+        input_text=doctor_response, output_filepath=p
+    )
 
 
 def process_inputs(audio_filepath, image_filepath):
@@ -30,8 +82,7 @@ def process_inputs(audio_filepath, image_filepath):
     else:
         doctor_response = "No image provided for me to analyze"
 
-    #voice_of_doctor = text_to_speech_with_elevenlabs(input_text=doctor_response, output_filepath="final.mp3") 
-    voice_of_doctor = text_to_speech_with_gtts(input_text=doctor_response, output_filepath="final.mp3") 
+    voice_of_doctor = _doctor_voice_to_mp3(doctor_response)
 
     return speech_to_text_output, doctor_response, voice_of_doctor
 
@@ -45,7 +96,7 @@ iface = gr.Interface(
     outputs=[
         gr.Textbox(label="Speech to Text"),
         gr.Textbox(label="Doctor's Response"),
-        gr.Audio("Temp.mp3")
+        gr.Audio(label="Doctor's voice", type="filepath", autoplay=True),
     ],
     title="AI Doctor with Vision and Voice"
 )

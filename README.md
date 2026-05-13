@@ -1,3 +1,13 @@
+---
+title: AI Doctor Voicebot
+emoji: 🩺
+colorFrom: blue
+colorTo: purple
+sdk: gradio
+app_file: app.py
+pinned: false
+---
+
 # AI Doctor Voicebot
 
 A small **learning demo** that combines **voice input**, **image understanding**, and **spoken output** in a single [Gradio](https://www.gradio.app/) web UI. You speak (or upload audio), attach a medical-style photo, and the app transcribes your question, analyzes the image with a multimodal model, and reads the answer back as speech.
@@ -20,14 +30,14 @@ A small **learning demo** that combines **voice input**, **image understanding**
 | `voice_of_the_patient.py` | Optional local mic recording helpers; Groq transcription. |
 | `voice_of_the_doctor.py` | gTTS and ElevenLabs TTS helpers (and optional local playback via `ffplay` / `afplay`). |
 | `app.py` | Host entry point: exposes Gradio `demo` and listens on `PORT` (used by Hugging Face Spaces). |
-| `packages.txt` | Optional system packages for cloud (e.g. `ffmpeg` on Spaces). |
+| `packages.txt` | **Leave empty** (zero lines). The Space Dockerfile always runs `xargs apt-get install` from this file; any typo or Windows **CRLF** can turn a valid name into one apt cannot find (`ca-certificates^M`, etc.). An empty file makes `xargs -r` skip that install. **ffmpeg** is already installed in the base image—do not list it here. |
 | `requirements.txt` | Python dependencies. |
 
 ## Prerequisites
 
 - **Python 3.10+** (3.11+ recommended).
 - **FFmpeg** on your PATH (used by **pydub** and by optional `ffplay` playback in `voice_of_the_doctor.py`). [Download FFmpeg](https://ffmpeg.org/download.html) or install via your OS package manager.
-- For **local microphone** scripts in `voice_of_the_patient.py`, **PyAudio** and system audio libraries (e.g. PortAudio) may be required.
+- For **local microphone** recording in `voice_of_the_patient.py` (`record_audio` with `sr.Microphone`), install **PyAudio** yourself (it is omitted from `requirements.txt` so **Hugging Face Spaces** can build on Linux): `pip install PyAudio`, plus system audio libraries (e.g. PortAudio) as needed on your OS.
 
 ## Setup
 
@@ -88,7 +98,7 @@ Open the URL shown in the terminal (by default Gradio serves at `http://127.0.0.
 
 ## Deploy so anyone can try it (browser, no install)
 
-Easiest path for a Gradio app is **[Hugging Face Spaces](https://huggingface.co/spaces)** (free tier, public URL). This repo includes `app.py` (Gradio object exposed as `demo`) and `packages.txt` (installs **ffmpeg** on the Space) so imports do not run local mic tests or TTS demos at startup.
+Easiest path for a Gradio app is **[Hugging Face Spaces](https://huggingface.co/spaces)** (free tier, public URL). This repo includes `app.py` (Gradio object exposed as `demo`) and an **empty** `packages.txt` so the Space `xargs apt-get install` step does nothing (the base image already has **ffmpeg** and other tools). Do **not** add package names to `packages.txt` unless you must—Windows **CRLF** in that file commonly causes bogus errors like “Unable to locate package ca-certificates”. Commit with **LF** endings (this repo’s `.gitattributes` helps). After changing line endings on Windows, run: `git add --renormalize .` then commit.
 
 ### Hugging Face Spaces — steps
 
@@ -103,6 +113,8 @@ Easiest path for a Gradio app is **[Hugging Face Spaces](https://huggingface.co/
 **Cost note:** Visitors use **your** Groq (and ElevenLabs, if enabled) quotas via the secrets you configured.
 
 **Hardware:** If the Space is slow or runs out of memory, try a larger CPU tier in Space settings.
+
+**Build failures on Spaces:** **`PyAudio` is intentionally not listed** in `requirements.txt`—it frequently breaks Linux builds. The hosted Gradio UI does not need it (browser audio is uploaded as a file). If the log shows a different package failing, copy the last error block when asking for help.
 
 ### Other hosts (Railway, Render, Fly.io, etc.)
 
